@@ -31,6 +31,7 @@ from Crypto.Util.Padding import pad
 CST = timezone(timedelta(hours=8))
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_FILE = os.path.join(HERE, 'state.json')
+SYNC_FILE = os.path.join(HERE, '.sync', 'token.enc')   # 手机 App 加密上传的最新 token
 
 # ---- 与小程序一致的签名/加密（勿改） ----
 SIGN_SALT = 'W9cE5d4q0df9GjeBaR16a5B56Z1V51i7'
@@ -169,9 +170,33 @@ def mask_car(car):
     return car[:2] + '***' + car[-1]
 
 
+def load_synced_token():
+    """手机 App 上传的加密 token（.sync/token.enc）：AES-128-GCM，密钥 SYNC_KEY（32 位 hex）。
+
+    文件格式：base64( nonce[12] || ciphertext || tag[16] )，明文是 JSON {"token": "...", "ts": ...}。
+    解密失败/未配置时返回空串，调用方回落到 JP_TOKEN secret。
+    """
+    key_hex = os.environ.get('SYNC_KEY', '').strip()
+    if not key_hex or not os.path.exists(SYNC_FILE):
+        return ''
+    try:
+        raw = open(SYNC_FILE, 'rb').read().strip()
+        blob = base64.b64decode(raw)
+        nonce, body = blob[:12], blob[12:]
+        c = AES.new(bytes.fromhex(key_hex), AES.MODE_GCM, nonce=nonce)
+        pt = c.decrypt_and_verify(body[:-16], body[-16:])
+        tok = (json.loads(pt.decode('utf-8')).get('token') or '').strip()
+        if tok:
+            print('[sync] 使用 App 同步的最新 token（%d 字符，来自 .sync/token.enc）' % len(tok))
+            return tok
+    except Exception as e:
+        print('[sync] 解密失败 %r，改用 JP_TOKEN' % (e,))
+    return ''
+
+
 # ---------------------------------------------------------------- 主流程
 def main():
-    token = os.environ.get('JP_TOKEN', '').strip()
+    token = load_synced_token() or os.environ.get('JP_TOKEN', '').strip()
     cars_raw = os.environ.get('CARS', '').strip()
     cars = [c.strip() for c in cars_raw.split(',') if c.strip()]
     st = load_state()
