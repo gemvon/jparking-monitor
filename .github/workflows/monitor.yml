@@ -1,0 +1,46 @@
+name: jparking-monitor
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'   # 每 15 分钟（UTC；分钟数与北京时间一致）
+  workflow_dispatch:          # 可在网页上手动触发测试
+
+permissions:
+  contents: write             # 允许把 state.json 提交回仓库
+
+concurrency:
+  group: jparking-monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install deps
+        run: pip install --quiet pycryptodome
+
+      - name: Check parking status
+        env:
+          JP_TOKEN: ${{ secrets.JP_TOKEN }}
+          BARK_URL: ${{ secrets.BARK_URL }}
+          CARS: ${{ secrets.JP_CARS }}
+        run: python check.py
+
+      - name: Commit state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          if git diff --cached --quiet; then
+            echo "state 无变化"
+          else
+            git commit -m "chore: update state"
+            git push
+          fi
