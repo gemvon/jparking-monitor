@@ -202,7 +202,7 @@ def main():
     now_ts = time.time()
     now = now_cst()
     today = now.strftime('%Y-%m-%d')
-    stamp = now.strftime('%m-%d %H:%M')
+    stamp = now.strftime('%m-%d %H:%M:%S')
 
     if not token:
         print('[错误] 未设置 JP_TOKEN')
@@ -247,12 +247,14 @@ def main():
             if prev_in is None:
                 # 首次记录：发一条初始状态，确认监控在工作
                 bark('🚗 %s 监控已启动' % car,
-                     '%s · %s\n之后车辆进出会通知你' % (label, stamp))
+                     '状态：%s\n查询时间：%s\n之后车辆进出会通知你' % (label, stamp))
             elif prev_in != is_in:
                 if is_in:
-                    bark('🚗 %s 已入场' % car, '%s · %s\n上次：不在场' % (label, stamp))
+                    bark('🚗 %s 已入场' % car,
+                         '状态：%s\n查询时间：%s\n上次：不在场' % (label, stamp))
                 else:
-                    bark('🅿️ %s 已出场' % car, '%s · %s\n上次：%s' % (label, stamp, prev.get('label', '在场')))
+                    bark('🅿️ %s 已出场' % car,
+                         '状态：%s\n查询时间：%s\n上次：%s' % (label, stamp, prev.get('label', '在场')))
             else:
                 print('[%s] %s（无变化）' % (mask_car(car), label))
         elif kind == 'verify':
@@ -262,7 +264,8 @@ def main():
             last = st['alerted'].get('verify', 0)
             if now_ts - last > 6 * 3600:
                 st['alerted']['verify'] = now_ts
-                bark('⚠️ 捷停车触发风控', '%s · 冷却 %d 分钟\n期间暂停查询' % (stamp, COOLDOWN_VERIFY_MIN))
+                bark('⚠️ 捷停车触发风控',
+                     '查询时间：%s\n状态：触发人机验证，冷却 %d 分钟' % (stamp, COOLDOWN_VERIFY_MIN))
         elif kind == 'token':
             st['cooldownUntil'] = now_ts + COOLDOWN_TOKEN_HOURS * 3600
             st['cars'].setdefault(ck, {})['checked'] = stamp
@@ -270,7 +273,8 @@ def main():
             last = st['alerted'].get('token', 0)
             if now_ts - last > 12 * 3600:
                 st['alerted']['token'] = now_ts
-                bark('⚠️ 捷停车 token 已失效', '%s · 返回 6002\n请在微信小程序查一次车后更新 JP_TOKEN' % stamp)
+                bark('⚠️ 捷停车 token 已失效',
+                     '查询时间：%s\n状态：返回 6002\n请打开微信捷停车小程序查一次车，之后自动续上' % stamp)
         else:
             print('[%s] %s' % (mask_car(car), label))
             st['cars'].setdefault(ck, {})['checked'] = stamp
@@ -281,7 +285,8 @@ def main():
     if days is not None and days < 3:
         if st['alerted'].get('expire_day') != today:
             st['alerted']['expire_day'] = today
-            bark('⏳ 捷停车 token 快过期', '剩余 %.1f 天（%s）\n到期前记得更新 JP_TOKEN' % (days, stamp))
+            bark('⏳ 捷停车 token 快过期',
+                 '查询时间：%s\n状态：剩余 %.1f 天，到期前打开一次小程序即可自动续上' % (stamp, days))
             changed = True
         print('[token] 剩余 %.1f 天' % days)
 
