@@ -225,9 +225,11 @@ def main():
         print('[错误] 未设置 JP_TOKEN')
         return
 
-    # 夜间降频：北京时间 0~6 点，只有整点那一轮查询
-    if 0 <= now.hour < 6 and now.minute >= 15:
-        print('[夜间] %s 跳过（夜间每小时一次）' % stamp)
+    # 夜间降频：北京时间 0~6 点，每小时只查一次（按 state 记录的小时判断，
+    # 即使 GitHub 把整点任务延迟到 :20 也照常查，不会整小时漏掉）
+    night_slot = now.strftime('%Y-%m-%d %H')
+    if 0 <= now.hour < 6 and st.get('nightSlot') == night_slot:
+        print('[夜间] %s 跳过（本小时已查过）' % stamp)
         return
 
     # 冷却中
@@ -306,6 +308,10 @@ def main():
                  '查询时间：%s\n状态：剩余 %.1f 天，到期前打开一次小程序即可自动续上' % (stamp, days))
             changed = True
         print('[token] 剩余 %.1f 天' % days)
+
+    if 0 <= now.hour < 6:
+        st['nightSlot'] = night_slot
+        changed = True
 
     # 心跳：保证仓库每天有 commit，schedule 不会被 GitHub 停用
     if heartbeat(st, today):
