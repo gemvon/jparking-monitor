@@ -180,8 +180,7 @@ def load_synced_token():
     if not key_hex or not os.path.exists(SYNC_FILE):
         return ''
     try:
-        raw = open(SYNC_FILE, 'rb').read().strip()
-        blob = base64.b64decode(raw)
+        blob = open(SYNC_FILE, 'rb').read()      # 原始字节：nonce[12] || ciphertext || tag[16]
         nonce, body = blob[:12], blob[12:]
         c = AES.new(bytes.fromhex(key_hex), AES.MODE_GCM, nonce=nonce)
         pt = c.decrypt_and_verify(body[:-16], body[-16:])
