@@ -2,7 +2,7 @@ name: jparking-monitor
 
 on:
   schedule:
-    - cron: '*/15 * * * *'   # 每 15 分钟（UTC；分钟数与北京时间一致）
+    - cron: '7,22,37,52 * * * *'   # 每 15 分钟，避开 :00/:15 整刻高峰（UTC 分钟=北京分钟）
   workflow_dispatch:          # 可在网页上手动触发测试
 
 permissions:
