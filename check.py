@@ -112,21 +112,37 @@ def classify(resp):
 
 
 # ---------------------------------------------------------------- 通知
-def bark(title, body):
-    url = os.environ.get('BARK_URL', '').strip()
+def _bark_bases():
+    """支持多个推送地址：BARK_URL 内用换行 / 逗号 / 分号 / 空格分隔，全都会收到通知"""
+    raw = os.environ.get('BARK_URL', '').strip()
     key = os.environ.get('BARK_KEY', '').strip()
-    if not url and not key:
+    parts = [p.strip().rstrip('/') for p in re.split(r'[\s,;，；]+', raw) if p.strip()]
+    bases = []
+    for p in parts:
+        if p.startswith('http://') or p.startswith('https://'):
+            bases.append(p)
+        else:
+            bases.append('https://api.day.app/' + p)
+    if not bases and key:
+        bases.append('https://api.day.app/' + key)
+    return bases
+
+
+def bark(title, body):
+    bases = _bark_bases()
+    if not bases:
         print('[bark] 未配置 BARK_URL / BARK_KEY，跳过推送')
         return False
-    base = url.rstrip('/') if url else 'https://api.day.app/' + key
-    target = '%s/%s/%s' % (base, urllib.parse.quote(title), urllib.parse.quote(body))
-    try:
-        with urllib.request.urlopen(target, timeout=15) as r:
-            print('[bark] 推送 ok http=%s' % r.status)
-        return True
-    except Exception as e:
-        print('[bark] 推送失败 %r' % (e,))
-        return False
+    ok = False
+    for base in bases:
+        target = '%s/%s/%s' % (base, urllib.parse.quote(title), urllib.parse.quote(body))
+        try:
+            with urllib.request.urlopen(target, timeout=15) as r:
+                print('[bark] 推送 ok http=%s -> %s' % (r.status, base.split('/')[-1][:6] + '**'))
+            ok = True
+        except Exception as e:
+            print('[bark] 推送失败 %r -> %s' % (e, base.split('/')[-1][:6] + '**'))
+    return ok
 
 
 # ---------------------------------------------------------------- 状态
