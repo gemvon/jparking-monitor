@@ -29,6 +29,7 @@ jobs:
       - name: Check parking status
         env:
           JP_TOKEN: ${{ secrets.JP_TOKEN }}
+          SYNC_KEY: ${{ secrets.SYNC_KEY }}
           BARK_URL: ${{ secrets.BARK_URL }}
           CARS: ${{ secrets.JP_CARS }}
         run: python check.py
